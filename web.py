@@ -7,7 +7,9 @@ from flask import Flask, render_template_string, request, send_file
 from markitdown import MarkItDown, StreamInfo
 
 APP_NAME = "MarkDrop"          # change the website name here
-CONTACT = "your-email@example.com"  # put your contact email here
+CONTACT = "on45line@gmail.com"
+SITE_URL = "https://md-converter-t7ty.onrender.com"  # change if you add a domain
+GOOGLE_VERIFY = ""             # paste the Google Search Console code here
 MAX_MB = 10
 MAX_FILES = 10
 ALLOWED = {".pdf", ".docx", ".pptx", ".xlsx", ".xls", ".html", ".csv"}
@@ -22,6 +24,8 @@ LAYOUT = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
+{% if path %}<link rel="canonical" href="{{ site }}{{ path }}">{% endif %}
+{% if verify %}<meta name="google-site-verification" content="{{ verify }}">{% endif %}
 <meta name="description" content="Free online Markdown converter for PDF, Word, PowerPoint, Excel, HTML and CSV files.">
 <style>
 *{box-sizing:border-box}
@@ -66,6 +70,23 @@ HOME = """<h1>Convert files to Markdown</h1>
 <p><small>Up to {{ count }} files, {{ mb }} MB in total. Several files can be downloaded one by one or as a zip.</small></p>
 </div>
 <div class="types"><span>PDF</span><span>Word</span><span>PowerPoint</span><span>Excel</span><span>HTML</span><span>CSV</span></div>
+<div class="card text">
+<h2>How to convert a file to Markdown</h2>
+<ol><li>Choose or drag your files into the box.</li>
+<li>Click <b>Convert to .md</b>.</li>
+<li>Download your Markdown file. For several files, download them one by one or as a zip.</li></ol>
+<h2>FAQ</h2>
+<h3>What is a .md file?</h3>
+<p>A Markdown file is plain text with simple marks for headings, lists, links and tables.</p>
+<h3>Which files are supported?</h3>
+<p>PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx, .xls), HTML and CSV.</p>
+<h3>Can it read scanned PDFs?</h3>
+<p>No. Pages that are only images are not read.</p>
+<h3>Will the layout stay the same?</h3>
+<p>No. The goal is readable text. Check headings and tables after converting.</p>
+<h3>Do I need an account?</h3>
+<p>No. See the <a href="/privacy">Privacy Policy</a> for how files are handled.</p>
+</div>
 <script>
 const drop = document.getElementById("drop");
 const input = document.getElementById("files");
@@ -119,7 +140,9 @@ Error logs may include details about a file that failed to convert.</p>
 
 
 def layout(body, title):
-    return render_template_string(LAYOUT, body=body, title=title, name=APP_NAME)
+    path = request.path if request.method != "POST" and request.path in ("/", "/privacy") else ""
+    return render_template_string(LAYOUT, body=body, title=title, name=APP_NAME,
+                                  site=SITE_URL, path=path, verify=GOOGLE_VERIFY)
 
 
 def page(error=None, code=200):
@@ -189,6 +212,21 @@ def home():
 @app.route("/privacy")
 def privacy():
     return layout(render_template_string(PRIVACY, contact=CONTACT), "Privacy Policy - " + APP_NAME)
+
+
+@app.route("/robots.txt")
+def robots():
+    return app.response_class(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n",
+                              mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap():
+    urls = "".join(f"<url><loc>{SITE_URL}{p}</loc></url>" for p in ("/", "/privacy"))
+    return app.response_class(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
+        mimetype="application/xml")
 
 
 @app.errorhandler(413)
