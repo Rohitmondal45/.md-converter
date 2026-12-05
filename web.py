@@ -46,7 +46,7 @@ def page(error=None, code=200):
 
 @app.route("/", methods=["GET", "POST"])
 def home():
-    if request.method == "GET":
+    if request.method != "POST":
         return page()
     f = request.files.get("file")
     if not f or not f.filename:
