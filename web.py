@@ -1,3 +1,4 @@
+import base64
 import io
 import zipfile
 from pathlib import Path
@@ -6,7 +7,7 @@ from flask import Flask, render_template_string, request, send_file
 from markitdown import MarkItDown, StreamInfo
 
 APP_NAME = "MarkDrop"          # change the website name here
-CONTACT = "on45line@gmail.com"  # put your contact email here
+CONTACT = "your-email@example.com"  # put your contact email here
 MAX_MB = 10
 MAX_FILES = 10
 ALLOWED = {".pdf", ".docx", ".pptx", ".xlsx", ".xls", ".html", ".csv"}
@@ -36,6 +37,9 @@ input[type=file]{display:block;margin:16px auto 0;max-width:100%}
 ul{list-style:none;padding:0;overflow-wrap:anywhere}
 button{background:#0f766e;color:#fff;border:0;border-radius:10px;padding:15px 36px;font-size:17px;cursor:pointer;margin-top:12px}
 .error{color:#b00020;overflow-wrap:anywhere}
+.btn{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;padding:10px 18px}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #e3ecea;text-align:left}
+.row span{min-width:0}
 .types{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:24px 0}
 .types span{background:#fff;border-radius:10px;padding:10px 16px;box-shadow:0 2px 8px #0001}
 .text{text-align:left;line-height:1.6}
@@ -59,7 +63,7 @@ HOME = """<h1>Convert files to Markdown</h1>
 <ul id="list"></ul>
 <button type="submit">Convert to .md</button>
 </form>
-<p><small>Up to {{ count }} files, {{ mb }} MB in total. Several files download as a zip.</small></p>
+<p><small>Up to {{ count }} files, {{ mb }} MB in total. Several files can be downloaded one by one or as a zip.</small></p>
 </div>
 <div class="types"><span>PDF</span><span>Word</span><span>PowerPoint</span><span>Excel</span><span>HTML</span><span>CSV</span></div>
 <script>
@@ -83,6 +87,21 @@ window.addEventListener("drop", e => {
   if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; show(); }
 });
 </script>"""
+
+RESULT = """<h1>Your files are ready</h1>
+<div class="card">
+{% for f in files %}<div class="row"><span>{{ f.name }}</span>
+<a class="btn" download="{{ f.name }}" href="data:text/markdown;base64,{{ f.data }}">Download</a></div>
+{% endfor %}
+{% for e in errors %}<p class="error">{{ e }}</p>{% endfor %}
+<p><a class="btn" download="markdown-files.zip" href="data:application/zip;base64,{{ zip }}">Download all (zip)</a></p>
+<p><a href="/">Convert more files</a></p>
+</div>"""
+
+
+def b64(data):
+    return base64.b64encode(data).decode("ascii")
+
 
 PRIVACY = """<div class="card text">
 <h1>Privacy Policy</h1>
@@ -161,8 +180,10 @@ def home():
         if errors:
             z.writestr("errors.txt", "\n".join(errors))
     archive.seek(0)
-    return send_file(archive, mimetype="application/zip",
-                     as_attachment=True, download_name="markdown-files.zip")
+    body = render_template_string(
+        RESULT, errors=errors, zip=b64(archive.getvalue()),
+        files=[{"name": k, "data": b64(v)} for k, v in done.items()])
+    return layout(body, "Download - " + APP_NAME)
 
 
 @app.route("/privacy")
