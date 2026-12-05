@@ -233,6 +233,10 @@ def sitemap():
 def too_big(_):
     return page(f"Upload is larger than {MAX_MB} MB.", 413)
 
+@app.route("/google4f8be9d330e4da18.html")
+def google_verify_file():
+    return "google-site-verification: google4f8be9d330e4da18.html"
+
 
 if __name__ == "__main__":
     app.run(port=5000)
